@@ -1,0 +1,46 @@
+cmake_minimum_required(VERSION 3.16)
+project(StudentJournal LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(JOURNAL_WITH_QT "Build the Qt interface" OFF)
+option(BUILD_TESTING "Build GoogleTest tests" OFF)
+option(ENABLE_COVERAGE "Enable Clang coverage" OFF)
+
+if(ENABLE_COVERAGE)
+    add_compile_options(-O0 -g -fprofile-instr-generate -fcoverage-mapping)
+    add_link_options(-fprofile-instr-generate)
+endif()
+
+add_library(journal_core source/Journal.cpp)
+target_include_directories(journal_core PUBLIC headers)
+
+add_executable(journal source/main.cpp)
+target_link_libraries(journal PRIVATE journal_core)
+
+if(JOURNAL_WITH_QT)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    target_sources(journal PRIVATE QtApp/MainWindow.cpp)
+    target_include_directories(journal PRIVATE QtApp)
+    target_compile_definitions(journal PRIVATE JOURNAL_WITH_QT)
+    target_link_libraries(journal PRIVATE Qt6::Widgets)
+endif()
+
+if(BUILD_TESTING)
+    enable_testing()
+    find_package(GTest CONFIG REQUIRED)
+    include(GoogleTest)
+    add_executable(journal_tests tests/test_journal.cpp)
+    target_link_libraries(journal_tests PRIVATE journal_core GTest::gtest_main)
+    gtest_discover_tests(journal_tests DISCOVERY_MODE PRE_TEST)
+
+    if(JOURNAL_WITH_QT)
+        add_executable(journal_qt_tests tests/QtAppTests.cpp QtApp/MainWindow.cpp)
+        target_include_directories(journal_qt_tests PRIVATE QtApp)
+        target_link_libraries(journal_qt_tests PRIVATE journal_core Qt6::Widgets GTest::gtest)
+        add_test(NAME QtAppTests COMMAND journal_qt_tests)
+        set_tests_properties(QtAppTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    endif()
+endif()
